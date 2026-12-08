@@ -166,7 +166,11 @@ says how a release is chosen, what is checked and where the file is stored.
   - Spanner cannot change a primary key or the type of a key column, so a plan
     that does either is refused with that reason, as is any other type change
     and a column type Spanner does not have (`smallint`, `timestamp`, `json`,
-    `numeric(p,s)` and others), before a statement is sent.
+    `numeric(p,s)` and others), before a statement is sent. Where a type
+    change can round a value, such as `bigint` to `double precision`, a Ptah
+    of provider contract 26.5 first reads the rows through the provider, with
+    the conditions the engine states, and refuses the plan itself while a row
+    holds a value the change would round.
   - A read reports the change streams that name each table (provider contract
     25.39), and a plan that drops a table a stream names, or a column one names
     in its column list, is refused with the stream's name before a statement
@@ -341,8 +345,8 @@ ptah schema apply --db-url 'spanner://localhost:5432/app?sslmode=disable' \
 
 ## Build and test
 
-The module pins the published SDK, `ptah.run/provider-sdk`, by tag: v0.45.0,
-which speaks provider contract 26.0. It needs neither the Ptah
+The module pins the published SDK, `ptah.run/provider-sdk`, by tag: v0.49.0,
+which speaks provider contract 26.5. It needs neither the Ptah
 source nor a local SDK checkout and has no `replace` directive. The provider
 starts on a Ptah of contract 26.0 or a later minor of 26, and serves a host
 without the additions it does not list;

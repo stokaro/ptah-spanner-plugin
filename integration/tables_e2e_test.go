@@ -114,19 +114,49 @@ func TestHostChangesColumnTypesE2E(t *testing.T) {
 	c.Assert(output, qt.Contains, synced)
 }
 
-// A type change Spanner refuses, and any type change of a key column, is
-// refused before a statement is sent. The built-in planned `ALTER COLUMN "b"
-// TYPE float8`, which Spanner refused at apply with `Cannot change type of
-// column`.
+// A type change Spanner refuses is refused before a statement is sent. The
+// built-in planned `ALTER COLUMN "b" TYPE float8`, which Spanner refused at
+// apply with `Cannot change type of column`.
+//
+// bigint to double precision can round a value, so Ptah first reads the rows
+// with the conditions the engine states, through the provider. A table whose
+// values the change keeps reaches the provider's refusal. One that also holds
+// 9007199254740993, which double precision rounds, gets Ptah's refusal, which
+// counts that row. Asking for the rounding reaches the provider's refusal
+// again, because Spanner makes no such change.
 func TestHostRefusesAColumnTypeChangeE2E(t *testing.T) {
+	c := testcheck.New(t)
+	skipBeforeRounding(c)
+	address := withSearchPath(c, freshDatabase(c))
+	output, err := applySQL(c, address, "CREATE TABLE t (id varchar(10) PRIMARY KEY, b bigint);\n")
+	c.Assert(err, qt.IsNil, qt.Commentf("%s", output))
+	execSQL(c, address, "INSERT INTO t (id, b) VALUES ('a', 5)")
+	const changed = "CREATE TABLE t (id varchar(10) PRIMARY KEY, b float8);\n"
+	const refused = `changing column "b" of table "t" from bigint to double precision: Spanner changes a column's type only between character varying and bytea, or the length of character varying`
+
+	output, err = planSQL(c, address, changed)
+	c.Assert(err, qt.IsNotNil)
+	c.Assert(output, qt.Contains, refused)
+
+	execSQL(c, address, "INSERT INTO t (id, b) VALUES ('b', 9007199254740993)")
+	output, err = planSQL(c, address, changed)
+	c.Assert(err, qt.IsNotNil)
+	c.Assert(output, qt.Contains, `column "b" of table "t" from bigint to float8, where 1 row holds a value`)
+	c.Assert(output, qt.Not(qt.Contains), refused)
+
+	output, err = planSQL(c, address, changed, "--allow-value-rounding")
+	c.Assert(err, qt.IsNotNil)
+	c.Assert(output, qt.Contains, refused)
+}
+
+// A type change of a key column is refused before a statement is sent:
+// Spanner cannot change a key column.
+func TestHostRefusesAKeyColumnTypeChangeE2E(t *testing.T) {
 	c := testcheck.New(t)
 	address := withSearchPath(c, freshDatabase(c))
 	output, err := applySQL(c, address, "CREATE TABLE t (id varchar(10) PRIMARY KEY, b bigint);\n")
 	c.Assert(err, qt.IsNil, qt.Commentf("%s", output))
 
-	output, err = planSQL(c, address, "CREATE TABLE t (id varchar(10) PRIMARY KEY, b float8);\n")
-	c.Assert(err, qt.IsNotNil)
-	c.Assert(output, qt.Contains, `changing column "b" of table "t" from bigint to double precision: Spanner changes a column's type only between character varying and bytea, or the length of character varying`)
 	output, err = planSQL(c, address, "CREATE TABLE t (id varchar(20) PRIMARY KEY, b bigint);\n")
 	c.Assert(err, qt.IsNotNil)
 	c.Assert(output, qt.Contains, `changing key column "id" of table "t" from character varying(10) to character varying(20): Spanner cannot change a key column`)

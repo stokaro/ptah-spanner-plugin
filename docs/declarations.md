@@ -204,6 +204,23 @@ A column of a kept table changes with `ALTER TABLE ... ALTER COLUMN`:
 Any other type change is refused before a statement is sent, such as
 `changing column "b" of table "t" from bigint to double precision: Spanner changes a column's type only between character varying and bytea, or the length of character varying`.
 
+Ptah reads the rows first where a type change can round or cut a value, such
+as `bigint` to `double precision`. It reads them through the provider, with the
+conditions the engine states (provider contract 26.5):
+
+- While a row holds a value the new type would round, Ptah refuses the plan
+  itself and counts the rows, such as `column "b" of table "t" from bigint to
+  float8, where 1 row holds a value with more significant digits than the new
+  type keeps`.
+- Otherwise, and with `--allow-value-rounding`, the provider refuses the change
+  as above.
+- No condition reads an array, because Spanner refuses an array `CAST`. Ptah
+  refuses such a change of an array column unless you pass
+  `--allow-value-rounding`, and the provider refuses it after that.
+
+A Ptah of contract 26.4 or older reads no rows. It refuses every such change as
+one whose values it cannot read, unless you pass `--allow-value-rounding`.
+
 `SET NOT NULL` over a null, and a shorter `character varying` over a longer
 value, are refused before the first statement of a run, and so is an index
 made unique over rows that share a key; see
