@@ -236,3 +236,27 @@ func TestDescription_StatesTheStatementFactsOfSpanner(t *testing.T) {
 	c.Assert(unlisted.GetEngines()[0].GetFeatures(), qt.Not(qt.Contains), provider.SQLStatementFactsFeature)
 	c.Assert(unlisted.GetEngines()[0].GetSqlSchema().GetDropViewIfExistsSkipsOtherKinds(), qt.IsFalse)
 }
+
+// The engine states the conditions the host reads a table with before a column
+// type change that can round a value, each with the placeholders the host
+// fills in, and no array condition, since Spanner refuses an array CAST. A
+// host that does not list engine.rounding receives neither the feature nor
+// the conditions, and refuses such a change itself.
+func TestDescription_StatesTheRoundingConditions(t *testing.T) {
+	c := testcheck.New(t)
+	description := backend.Description()
+	c.Assert(description.GetFeatures(), qt.Contains, provider.RoundingFeature)
+	listed := provider.NegotiatedDescription(description, description.GetFeatures())
+	c.Assert(provider.ValidateDescription(listed, nil), qt.IsNil)
+	engine := listed.GetEngines()[0]
+	c.Assert(engine.GetFeatures(), qt.Contains, provider.RoundingFeature)
+	c.Assert(engine.GetRounding().GetDecimal(), qt.Equals, "CAST({column} AS numeric) IS DISTINCT FROM CAST({column} AS {type})")
+	c.Assert(engine.GetRounding().GetTemporal(), qt.Equals, "CAST({column} AS {domain}) IS DISTINCT FROM CAST({column} AS {type})")
+	c.Assert(engine.GetRounding().GetRoundTrip(), qt.Equals, "CAST({column} AS {held}) IS DISTINCT FROM CAST(CAST({column} AS {type}) AS {held})")
+	c.Assert(engine.GetRounding().GetArrays(), qt.Equals, "")
+
+	unlisted := provider.NegotiatedDescription(description, nil)
+	c.Assert(provider.ValidateDescription(unlisted, nil), qt.IsNil)
+	c.Assert(unlisted.GetEngines()[0].GetFeatures(), qt.Not(qt.Contains), provider.RoundingFeature)
+	c.Assert(unlisted.GetEngines()[0].GetRounding(), qt.IsNil)
+}

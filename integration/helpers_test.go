@@ -232,11 +232,12 @@ func applySQL(c *qt.C, address, schema string) (string, error) {
 }
 
 // planSQL runs `ptah schema apply --dry-run` of the SQL schema document
-// schema on address and returns what the host wrote and its error.
-func planSQL(c *qt.C, address, schema string) (string, error) {
+// schema on address, with flags after its own, and returns what the host
+// wrote and its error.
+func planSQL(c *qt.C, address, schema string, flags ...string) (string, error) {
 	c.Helper()
 	path := filepath.Join(writeFiles(c, map[string]string{"schema.sql": schema}), "schema.sql")
-	return hostCommand(c, "schema", "apply", "--db-url", address, "--schema-file", path, "--dry-run")
+	return hostCommand(c, append([]string{"schema", "apply", "--db-url", address, "--schema-file", path, "--dry-run"}, flags...)...)
 }
 
 // skipOnOldHost skips the test when the host answered with refusal, the words
@@ -384,6 +385,28 @@ func skipBeforeNotDescribed(c *qt.C) {
 		var major, minor int
 		if _, err := fmt.Sscanf(dependency.Version, "v%d.%d.", &major, &minor); err == nil && major == 0 && minor < 39 {
 			c.Skipf("the host pins provider-sdk %s, which predates contract 25.41", dependency.Version)
+		}
+	}
+}
+
+// skipBeforeRounding skips the test when the host pins a provider-sdk older
+// than v0.49.0, the first release of contract 26.5, whose engine.rounding
+// carries the conditions the host reads the rows with before a column type
+// change that can round a value: such a host refuses the change itself, as
+// one whose values it cannot read, before the provider plans it. A host that
+// replaces the module builds it from its own tree and is not older.
+func skipBeforeRounding(c *qt.C) {
+	c.Helper()
+	host, _ := hostManifest(c)
+	info, err := buildinfo.ReadFile(host)
+	c.Assert(err, qt.IsNil)
+	for _, dependency := range info.Deps {
+		if !slices.Contains(providerSDKModules, dependency.Path) || dependency.Replace != nil {
+			continue
+		}
+		var major, minor int
+		if _, err := fmt.Sscanf(dependency.Version, "v%d.%d.", &major, &minor); err == nil && major == 0 && minor < 49 {
+			c.Skipf("the host pins provider-sdk %s, which predates contract 26.5", dependency.Version)
 		}
 	}
 }

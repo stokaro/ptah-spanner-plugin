@@ -132,6 +132,7 @@ Some of what these pages describe needs more:
 | Declared schemas, a SQL schema file's `TTL` clause, filtered indexes, and keeping the seed ledger out of a plan | Provider contract 25.29; an older Ptah refuses the first three and plans to drop the ledger, as [Clauses Ptah does not hand the provider](limitations.md#clauses-ptah-does-not-hand-the-provider) describes |
 | A SQL schema file's `DROP VIEW IF EXISTS` of a name a table holds, which Spanner runs and ignores | Provider contract 25.33; an older Ptah refuses the file with `the schema declares t as another kind of object` |
 | Reporting that a column declared `integer` or `int` is stored as `bigint`, without the 32-bit range | Provider contract 25.33, to a program that renders through Ptah's Go API; an older Ptah renders the same statement and reports nothing, see [Column types](declarations.md#column-types) |
+| Reading the rows before a column type change that can round a value, such as `bigint` to `double precision` | Provider contract 26.5; an older Ptah refuses the change as one whose values it cannot read, unless you pass `--allow-value-rounding`, see [Changing a column](declarations.md#changing-a-column) |
 
 ## Connecting
 

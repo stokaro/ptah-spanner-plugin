@@ -235,6 +235,10 @@ func providerFeatures() []string {
 		// The statements an operator writes, such as a migration's check
 		// assertions, run through the provider; see statements.go.
 		provider.StatementsFeature,
+		// The engine states how the host reads the rows before a column
+		// type change that can round a value, which it reads through the
+		// statements above; see rounding.
+		provider.RoundingFeature,
 		// Views and sequences travel on the common-object wire: the host
 		// compares and orders them, the provider reads, spells and renders
 		// them; see commonobject.
@@ -256,10 +260,9 @@ func engineFeatures() []string {
 }
 
 // minimumContract is the oldest minor of contract 26 a host must speak to start
-// the provider. The SDK it is built with speaks 26.0, the first contract that
-// identifies lint rules by name, so a host of contract 25 is refused. The
-// features below are negotiated, and a host that lists none of them is served
-// as before they existed:
+// the provider. Contract 26.0 is the first that identifies lint rules by name,
+// so a host of contract 25 is refused. The features below are negotiated, and
+// a host that lists none of them is served as before they existed:
 //
 //   - without observed constraints, a read refuses a table's foreign keys and
 //     CHECKs, and comparisons and plans carry none;
@@ -278,7 +281,11 @@ func engineFeatures() []string {
 //     executor refuses the drop before the run's first statement;
 //   - without not-described kinds, a read leaves change
 //     streams out without saying so, and a document made from it does not
-//     say that it does not describe them.
+//     say that it does not describe them;
+//   - without rounding conditions, the host refuses a column type change
+//     that can round a value as one whose values it cannot read, unless the
+//     request to round is made, and the planning service refuses it after
+//     that, as Spanner makes no such change.
 //
 // The live tests run against such a host and against one that negotiates
 // them. An older host is refused before a session opens.
@@ -318,6 +325,7 @@ func Description() *protocol.Description {
 			SqlSchema:          sqlSchema(),
 			CommonObjects:      commonobject.Support(),
 			NotDescribedKinds:  notDescribedKinds(),
+			Rounding:           rounding(),
 		}},
 	}
 }

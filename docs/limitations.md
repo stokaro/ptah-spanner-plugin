@@ -99,7 +99,8 @@ Spanner refuses them:
 - a change of a primary key's columns or of their order;
 - a type change of a key column;
 - a type change other than between `character varying` of any length and
-  `bytea`;
+  `bytea`; Ptah reads the rows first where the change can round a value, see
+  [Changing a column](declarations.md#changing-a-column);
 - the drop of the column a kept row deletion policy counts from.
 
 Create a new table with the shape you need and copy the rows. A sequence change
