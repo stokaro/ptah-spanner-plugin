@@ -49,6 +49,10 @@ func validateTable(subject *protocol.ComparisonIdentity, table *protocol.Declare
 	case strings.TrimSpace(table.GetCustomSql()) != "" || len(table.GetTriggers()) > 0:
 		problems = append(problems, unsupported("table", name, "table %s carries custom SQL or a trigger, which Spanner has no place for", name))
 	}
+	if reason := primaryKeyNameRefusal(table); reason != "" {
+		problems = append(problems, unsupported("primary key", name, "table %s declares primary key %q, and %s, so the key cannot carry "+
+			"the name; remove the name", name, table.GetPrimaryKeyName(), reason))
+	}
 	for _, part := range table.GetPrimaryKeyParts() {
 		if part.GetDescending() || part.GetPrefix() != "" {
 			problems = append(problems, unsupported("primary key", name, "the primary key of table %s orders or prefixes column %q; the provider creates an ascending key of whole columns", name, part.GetColumn()))
@@ -63,6 +67,23 @@ func validateTable(subject *protocol.ComparisonIdentity, table *protocol.Declare
 		}
 	}
 	return append(problems, validateTableParts(subject, table, tables)...)
+}
+
+// primaryKeyNameRefusal says why Spanner cannot give the primary key of table
+// the name it declares, and returns "" where it can. Spanner names every
+// primary key PK_ and the table's name, in a named schema too, and refuses any
+// other name: measured on the emulator behind PGAdapter v0.56.2, CONSTRAINT
+// items_pk PRIMARY KEY (id) fails with `Setting a name of a <PRIMARY KEY>
+// constraint is not supported`, while the server's own name runs in any
+// letter case and is stored as PK_items. That name asks for nothing the key
+// loses, so the plan creates the key without it, as Ptah reads PRIMARY on
+// MySQL.
+func primaryKeyNameRefusal(table *protocol.DeclaredTable) string {
+	key, own := table.GetPrimaryKeyName(), "PK_"+table.GetName()
+	if key == "" || strings.EqualFold(key, own) {
+		return ""
+	}
+	return fmt.Sprintf("spanner names every primary key PK_<table>, here %q", own)
 }
 
 // validateTableParts checks what a declared table holds beside its columns

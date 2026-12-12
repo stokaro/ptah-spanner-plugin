@@ -159,6 +159,19 @@ with `b`, and the plan writes it that way. Every key part is an ascending whole
 column. A descending or prefixed key part, and a key with `INCLUDE`, an access
 method or deferral, are refused.
 
+Spanner names every primary key `PK_` and the table's name, in a named schema
+too, and refuses any other name: `CONSTRAINT items_pk PRIMARY KEY (id)` fails
+with `Setting a name of a <PRIMARY KEY> constraint is not supported`. So a
+declared key name is refused before anything is planned, unless it is that
+name, in any letter case:
+
+```text
+table "items" declares primary key "items_pk", and spanner names every primary key PK_<table>, here "PK_items", so the key cannot carry the name; remove the name
+```
+
+A declared `PK_items` asks for the name the server gives the key anyway, so the
+plan creates the key without it, as Ptah reads `PRIMARY` on MySQL.
+
 Spanner cannot change a table's key. A plan that changes a key's columns or
 their order is refused with
 `Spanner cannot change a table's primary key; create a new table with the key and copy the rows`,

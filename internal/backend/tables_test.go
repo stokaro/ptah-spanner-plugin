@@ -205,6 +205,41 @@ func TestValidateSchema_IndexFilters(t *testing.T) {
 	})
 }
 
+// A primary key name is refused unless it is the name Spanner gives every
+// key, PK_ and the table's name, which the server accepts in any letter case
+// and refuses any other name with `Setting a name of a <PRIMARY KEY>
+// constraint is not supported`. Created without the refusal, the key would
+// lose the name without a word.
+func TestValidateSchema_APrimaryKeyName(t *testing.T) {
+	c := testcheck.New(t)
+	table := func(schema, name, key string) *protocol.ValidationTable {
+		return &protocol.ValidationTable{Subject: &protocol.ComparisonIdentity{Kind: "table", Schema: &protocol.ComparisonPart{Source: schema, Normalized: schema},
+			Name: &protocol.ComparisonPart{Source: name, Normalized: name}}, Declaration: &protocol.DeclaredTable{Name: name, Schema: schema, PrimaryKeyName: key,
+			Columns: []*protocol.DeclaredColumn{{Name: "id", Type: "bigint", Primary: true}}}}
+	}
+	request := &protocol.ValidateSchemaRequest{Engine: "spanner", Tables: []*protocol.ValidationTable{
+		table("public", "items", "items_pk"),
+		table("app", "orders", "PK_app_orders"),
+		table("public", "kept", "pk_KEPT"),
+		table("app", "placed", "PK_placed"),
+		table("public", "plain", ""),
+	}}
+	result, err := backend.New().ValidateSchema(context.Background(), request)
+	c.Assert(err, qt.IsNil)
+	messages := make([]string, len(result.GetDiagnostics()))
+	codes := make([]protocol.SchemaDiagnostic_Code, len(result.GetDiagnostics()))
+	for i, diagnostic := range result.GetDiagnostics() {
+		messages[i], codes[i] = diagnostic.GetMessage(), diagnostic.GetCode()
+	}
+	c.Assert(messages, qt.DeepEquals, []string{
+		`table "items" declares primary key "items_pk", and spanner names every primary key PK_<table>, here "PK_items", ` +
+			`so the key cannot carry the name; remove the name`,
+		`table "app"."orders" declares primary key "PK_app_orders", and spanner names every primary key PK_<table>, here "PK_orders", ` +
+			`so the key cannot carry the name; remove the name`,
+	})
+	c.Assert(codes, qt.DeepEquals, []protocol.SchemaDiagnostic_Code{protocol.SchemaDiagnostic_UNSUPPORTED_FEATURE, protocol.SchemaDiagnostic_UNSUPPORTED_FEATURE})
+}
+
 // A foreign key on a type Spanner keeps out of keys is refused as Ptah's
 // built-in Spanner engine refused it.
 func TestValidateSchema_NonKeyTypeInAForeignKey(t *testing.T) {
