@@ -65,14 +65,14 @@ jobs:
         uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
-          version: v2.18.3
+          version: v2.20.6
           args: check
 
       - name: Build snapshot artifacts
         uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
-          version: v2.18.3
+          version: v2.20.6
           args: release --snapshot --clean
 
       - name: Verify the checksum file
@@ -169,7 +169,7 @@ jobs:
         uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
-          version: v2.18.3
+          version: v2.20.6
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
