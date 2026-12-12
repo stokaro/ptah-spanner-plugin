@@ -65,12 +65,12 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           args: --timeout=30m
-          version: v2.15.0
+          version: v2.16.0
       - name: Lint (integration contour)
         uses: golangci/golangci-lint-action@v9
         with:
           args: --timeout=30m --build-tags=integration
-          version: v2.15.0
+          version: v2.16.0
   # .golangci.yml keeps the host's lint contract, which
   # internal/cmd/lintcontract compares. The release leg reads the newest Ptah
   # release this provider runs on and blocks. The master leg reads Ptah's
