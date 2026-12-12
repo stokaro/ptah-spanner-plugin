@@ -77,7 +77,7 @@ holds one refused, each naming the object and the contract feature it needs.
 | Declaration | Where it is described |
 | --- | --- |
 | `smallint`, `serial`, `timestamp`, `json`, `char`, `xml`, `interval`, a type modifier and the other types Spanner does not have | [Column types](declarations.md#column-types) |
-| A descending or prefixed key part, and a key with `INCLUDE`, a method or deferral | [Primary keys](declarations.md#primary-keys) |
+| A descending or prefixed key part, a key with `INCLUDE`, a method or deferral, and a key name other than `PK_` and the table's name | [Primary keys](declarations.md#primary-keys) |
 | A collation, an engine, a comment, custom table SQL, a trigger, an identity or generated column, and uniqueness over an expression | [What a table cannot carry](declarations.md#what-a-table-cannot-carry) |
 | An index with a `WHERE` clause Spanner cannot create, an access method, an operator class, storage parameters, `NULLS NOT DISTINCT`, an expression key or a prefix | [Indexes](declarations.md#indexes) |
 | `ON UPDATE`, an `ON DELETE` action other than `NO ACTION` or `CASCADE`, deferral, and a foreign key on `jsonb`, `numeric`, `real` or an array | [Foreign keys and CHECK constraints](declarations.md#foreign-keys-and-check-constraints) |
