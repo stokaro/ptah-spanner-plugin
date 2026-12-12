@@ -2,7 +2,7 @@ module github.com/stokaro/ptah-spanner-plugin
 
 go 1.26.5
 
-toolchain go1.27.3
+toolchain go1.27.5
 
 require (
 	github.com/frankban/quicktest v1.14.6
