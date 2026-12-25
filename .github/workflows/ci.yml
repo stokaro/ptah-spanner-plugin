@@ -62,12 +62,12 @@ jobs:
       - name: Test style baseline
         run: make lint-teststyle
       - name: Lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           args: --timeout=30m
           version: v2.15.0
       - name: Lint (integration contour)
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           args: --timeout=30m --build-tags=integration
           version: v2.15.0
